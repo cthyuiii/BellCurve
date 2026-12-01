@@ -1,0 +1,21 @@
+{
+  "name": "gpa-calc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check",
+    "test": "node --test src/lib/*.test.ts"
+  },
+  "devDependencies": {
+    "@fontsource/vt323": "^5.3.0",
+    "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "@types/node": "^26.6.11",
+    "svelte": "^5.59.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.0"
+  }
+}
