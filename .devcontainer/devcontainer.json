@@ -1,0 +1,13 @@
+{
+  "name": "${localWorkspaceFolderBasename}",
+  "image": "ghcr.io/cthyuiii/universal:latest",
+  // One Claude Code login shared by every dev container on this machine:
+  // log in once in any container and the others reuse it.
+  "mounts": ["source=claude-credentials,target=/mnt/claude-credentials,type=volume"],
+  "containerEnv": { "CLAUDE_CONFIG_DIR": "/mnt/claude-credentials" },
+  // Git hooks aren't cloned; install the pre-commit ones in every new container.
+  // safe.directory: inside hooks, git rejects the Docker Desktop bind mount as "dubious ownership".
+  "postCreateCommand": "git config --global --add safe.directory ${containerWorkspaceFolder} && pre-commit install",
+  // Docker creates the volume root-owned on first use; hand it to the container user.
+  "postStartCommand": "[ -w /mnt/claude-credentials ] || sudo chown \"$(id -u):$(id -g)\" /mnt/claude-credentials"
+}

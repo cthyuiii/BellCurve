@@ -1,0 +1,4 @@
+# Used by pre-commit, CI and the editor alike. Ruff's defaults (E4, E7, E9, F)
+# plus bugbear (B); widen one rule set at a time, fixing as you go.
+[lint]
+select = ["E4", "E7", "E9", "F", "B"]

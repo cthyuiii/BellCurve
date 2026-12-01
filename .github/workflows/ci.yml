@@ -1,0 +1,60 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: pipx run pre-commit run --all-files --show-diff-on-failure
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Each language runs only when its manifest is at the repo root.
+      - if: hashFiles('pyproject.toml') != ''
+        uses: astral-sh/setup-uv@v10.4.0 # no major tags; Dependabot bumps it
+      - if: hashFiles('pyproject.toml') != ''
+        run: uv run --with pytest pytest
+
+      - if: hashFiles('package.json') != ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - if: hashFiles('package.json') != ''
+        run: npm ci && npm run lint --if-present && npm test
+
+      - if: hashFiles('go.mod') != ''
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - if: hashFiles('go.mod') != ''
+        run: test -z "$(gofmt -l .)" && go vet ./... && go test ./...
+
+      - if: hashFiles('Cargo.toml') != ''
+        run: cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+
+      - if: hashFiles('pom.xml', 'gradlew') != ''
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - if: hashFiles('pom.xml') != ''
+        run: mvn -B verify
+      - if: hashFiles('gradlew') != ''
+        run: ./gradlew build
+
+      - if: hashFiles('CMakeLists.txt') != ''
+        run: cmake -B build && cmake --build build && ctest --test-dir build --output-on-failure

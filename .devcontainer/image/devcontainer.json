@@ -1,0 +1,52 @@
+// Universal image, built and pushed to ghcr.io/<owner>/universal by
+// .github/workflows/build-image.yml. Template-only: new repos use the image.
+{
+  "name": "Universal Dev Container",
+  "build": { "dockerfile": "Dockerfile" },
+  "features": {
+    // Python + uv, ruff, pre-commit (installed with pipx)
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.14",
+      "toolsToInstall": "uv,ruff,pre-commit"
+    },
+    // JavaScript/TypeScript
+    "ghcr.io/devcontainers/features/node:2": {
+      "version": "lts"
+    },
+    // Go
+    "ghcr.io/devcontainers/features/go:1": {
+      "version": "latest"
+    },
+    // Rust
+    "ghcr.io/devcontainers/features/rust:1": {
+      "version": "latest",
+      "profile": "default"
+    },
+    // Java
+    "ghcr.io/devcontainers/features/java:1": {
+      "version": "21",
+      "jdkDistro": "tem"
+    },
+    // Developer tooling
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "esbenp.prettier-vscode",
+        "DavidAnson.vscode-markdownlint",
+        "charliermarsh.ruff",
+        "ms-vscode.cpptools"
+      ],
+      "settings": {
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "editor.formatOnSave": true,
+        "[python]": { "editor.defaultFormatter": "charliermarsh.ruff" },
+        "[c]": { "editor.defaultFormatter": "ms-vscode.cpptools" },
+        "[cpp]": { "editor.defaultFormatter": "ms-vscode.cpptools" },
+        "python.analysis.typeCheckingMode": "standard"
+      }
+    }
+  }
+}
