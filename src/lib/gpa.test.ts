@@ -44,10 +44,11 @@ test('assessment breakdown, auto grade and needed score', () => {
   assert.ok(neededFor(90, b)! <= 100 && neededFor(95, b)! > 100);
 
   const m = { ...{ id: '', name: '', credits: 4, grade: 'B' }, parts: parts.map((p) => ({ ...p, score: p.score ?? 86 })) };
-  assert.equal(gradeOf(m, g), 'A'); // 85% complete -> A on the 5.0 preset
+  assert.equal(gradeOf(m, g), 'A+'); // 85% complete -> A+ on the 5.0 preset
   assert.equal(gradeOf({ ...m, autoGrade: false }, g), 'B'); // manual override wins
   assert.equal(gradeOf({ ...m, parts: parts }, g), 'B'); // incomplete breakdown -> manual grade
   assert.equal(tally([m], g).points, 4 * 5);
-  assert.equal(fromPercent(84.99, g)!.label, 'A-');
+  assert.equal(fromPercent(84.99, g)!.label, 'A');
+  assert.equal(fromPercent(39.99, g)!.label, 'F');
   assert.equal(neededFor(85, breakdown([{ id: '', name: '', weight: 90, score: null }])), null); // weights must total 100
 });
