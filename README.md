@@ -1,75 +1,59 @@
-# personal_dev_template
+# BellCurve
 
-Template for new GitHub repos: a universal dev container plus CI, linting,
-releases, security and AI-agent context.
+> [!NOTE]
+> WIP, remove this note when project is ready.
 
-## Create a repo
+Pixel-style GPA calculator: any scale, modules by semester, pass/fail, target and graduation planner.
 
-```bash
-cd ~/Desktop/project
-./personal_dev_template/scripts/new-repo.sh my-app "What my-app does"
+---
+
+## Project Scope
+
+<!-- What this project covers (and doesn't); link docs/ here once it exists. -->
+
+## Usage
+
+```sh
+pre-commit run --all-files   # lint and format every file
 ```
 
-This creates `cthyuiii/my-app` (public) from this template, clones it, removes
-the template-only files, writes a starter README from
-[`scripts/README.template.md`](scripts/README.template.md), and applies the settings GitHub doesn't copy from
-templates (see [Repo settings](#repo-settings)). The GitHub "Use this template"
-button also works but skips those settings.
+<!-- Add the project's build, test and run commands here; keep them in sync with AGENTS.md. -->
 
-## What new repos get
+## Getting Started
 
-| File | Purpose |
-| --- | --- |
-| `.devcontainer/devcontainer.json` | Uses the prebuilt `ghcr.io/cthyuiii/universal` image + shared Claude login |
-| `.github/workflows/ci.yml` | `lint` (pre-commit) and `test` (per language, runs only if its manifest exists) |
-| `.pre-commit-config.yaml`, `ruff.toml` | ruff check + format, shellcheck, actionlint, gitleaks, whitespace/YAML/TOML checks |
-| `.github/workflows/pr-title.yml` | Fails PRs whose title isn't a Conventional Commit |
-| `.github/workflows/release-please.yml`, `release-please-config.json`, `.release-please-manifest.json` | Release PRs, `CHANGELOG.md`, tags and GitHub releases (`simple` type, starting from 0.1.0) |
-| `.github/workflows/stale.yml` | Marks issues/PRs stale after 60 days, closes 14 days later; `pinned`/`security` exempt |
-| `.github/dependabot.yml` | Weekly updates for Actions, dev container and pre-commit hooks |
-| `.coderabbit.yaml` | AI PR reviews |
-| `.github/ISSUE_TEMPLATE/`, `pull_request_template.md` | Bug/feature forms, PR checklist |
-| `AGENTS.md`, `CLAUDE.md` | AI agent context; `CLAUDE.md` imports `AGENTS.md` |
+### Prerequisites
 
-The `test` job covers `pyproject.toml` (uv + pytest), `package.json` (npm lint +
-test), `go.mod` (gofmt, vet, test), `Cargo.toml` (fmt, clippy, test), `pom.xml`
-/ `gradlew` (Java 21) and `CMakeLists.txt` (cmake + ctest).
+- [Git](https://github.com/git-guides/install-git) (fully set-up)
+- [Docker/Podman](https://docs.docker.com/engine/install/)
+- [VS Code](https://code.visualstudio.com/download)
+  - [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extension
 
-## Repo settings
+> [!WARNING]
+> Do not use GitHub Desktop! All interactions (files, git, runtime, etc.) should be done through the Dev Container within VS Code.
 
-Applied by `new-repo.sh`:
+### Installation
 
-- Squash merge only, PR title as the commit message, delete branch on merge
-- Secret scanning + push protection
-- Dependabot alerts + security update PRs
-- CodeQL default setup (detects languages itself)
-- Actions token read-only by default; Actions may create PRs (for release-please)
-- Ruleset on `main`: PR required, `lint`/`test`/`pr-title` must pass, no force-push or deletion
+1. Clone the repo
 
-## One-time setup
+   ```sh
+   git clone git@github.com:cthyuiii/BellCurve.git
+   ```
 
-1. **Make the image public.** After the first `build-image` run finishes
-   (Actions tab), open
-   [the package settings](https://github.com/users/cthyuiii/packages/container/universal/settings),
-   scroll to **Danger Zone → Change visibility**, choose **Public** and type
-   `universal` to confirm. This can't be undone; the image holds no secrets.
-2. **CodeRabbit.** Install the [CodeRabbit GitHub App](https://github.com/apps/coderabbitai)
-   with **All repositories** access, so repos made by `new-repo.sh` are covered.
-   Check it at [github.com/settings/installations](https://github.com/settings/installations).
-   It's working when a new PR gets a CodeRabbit summary comment within a few minutes.
-3. **Claude Code login.** Nothing to install. The first time you run `claude` in
-   any dev container, log in; it's saved in the `claude-credentials` Docker
-   volume, which every dev container on the machine shares. This is separate
-   from your Mac's own Claude login (macOS keeps that in the Keychain). To log
-   out everywhere: `docker volume rm claude-credentials` (stop the containers first).
+2. Open the repository in VS Code
 
-## Notes
+   ```sh
+   code BellCurve/
+   ```
 
-- **release-please PRs don't trigger CI** (PRs opened with `GITHUB_TOKEN` never
-  do), so merge them with the ruleset bypass checkbox.
-- **New language?** Copy the commented block in `dependabot.yml` for its package
-  manager. CodeQL picks up interpreted languages automatically; for Java or
-  C/C++, add them under Settings → Code security → CodeQL → Edit.
-- **Template-only files** (`.devcontainer/image/`, `build-image.yml`, `scripts/`)
-  are removed from new repos. The image is built natively for amd64 and arm64
-  (Apple Silicon), weekly and on changes to `.devcontainer/image/`.
+3. Click on the "Re-open in Dev Container" prompt (this also installs the pre-commit hooks)
+4. Start working!
+
+## Developer Tooling
+
+- Dev Containers
+  - Standardised developer environment
+- Pre-Commit
+  - Run linting and formatting for all files during git commit
+- GitHub Actions
+  - CI (lint and tests), release-please, stale issues, CodeQL
+  - PR titles must be [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `chore:`)
