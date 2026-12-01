@@ -1,7 +1,8 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import Icon from './Icon.svelte';
-  import { preset, tally, gpa, required, add, empty, PASS, FAIL, type Grade, type Module, type Semester, type Totals } from './lib/gpa.ts';
+  import Breakdown from './Breakdown.svelte';
+  import { preset, tally, gpa, required, add, empty, breakdown, autoGrade, gradeOf, PASS, FAIL, type Grade, type Module, type Semester, type Totals } from './lib/gpa.ts';
 
   const KEY = 'gpa-calc:v1';
   type Kind = '4' | '5' | 'custom';
@@ -27,7 +28,12 @@
   function load(): State {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-      if (saved && Array.isArray(saved.semesters)) return { ...fresh(), ...saved };
+      if (saved && Array.isArray(saved.semesters)) {
+        const st: State = { ...fresh(), ...saved };
+        const ref = preset(st.kind === 'custom' ? Number(st.customMax) || 4 : Number(st.kind));
+        for (const g of st.grades) if (!('min' in g)) g.min = ref.find((r) => r.label === g.label)?.min ?? null;
+        return st;
+      }
     } catch {}
     return fresh();
   }
@@ -74,6 +80,8 @@
       if (s.grades.findIndex((o) => o.label === g.label) < i) return [`${at}: "${g.label}" is already in the table.`];
       const p = num(g.points);
       if (p === null || p < 0 || p > max) return [`${at}: points must be between 0 and ${short(max)}.`];
+      const mn = num(g.min);
+      if (mn !== null && (mn < 0 || mn > 100)) return [`${at}: Min % must be between 0 and 100.`];
       return [];
     }),
   );
@@ -95,6 +103,28 @@
   }
 
   const focus = async (id: string) => { await tick(); document.getElementById(id)?.focus(); };
+
+  // Which module breakdowns are expanded (view state, not saved).
+  let open = $state<Record<string, boolean>>({});
+
+  function toggleBreakdown(m: Module) {
+    open[m.id] = !open[m.id];
+    if (!open[m.id]) return;
+    if (!m.parts?.length) m.parts = ['Quiz', 'CA', 'Exam'].map((name) => ({ id: uid(), name, weight: null, score: null }));
+    focus(`part-${m.parts[0].id}`);
+  }
+
+  /** The module % shown on its breakdown button: final when complete, else the running average. */
+  function modulePct(m: Module) {
+    const b = breakdown(m.parts);
+    if (!b.done) return null;
+    return Math.round(b.complete ? b.earned : b.average!);
+  }
+
+  function pickGrade(m: Module, value: string) {
+    if (autoGrade(m, s.grades) !== undefined) m.autoGrade = false; // picking by hand overrides the breakdown
+    m.grade = value;
+  }
 
   function addModule(sem: Semester) {
     const m = blankModule();
@@ -174,7 +204,7 @@
 
       <ul class="chips" aria-label="Grade points">
         {#each s.grades as g}
-          <li class="chip">{g.label || '?'} <b>{short(num(g.points) ?? 0)}</b></li>
+          <li class="chip">{g.label || '?'} <b>{short(num(g.points) ?? 0)}</b>{#if num(g.min) !== null}<small>{short(num(g.min)!)}%+</small>{/if}</li>
         {/each}
         <li class="chip pf">S/U <b>pass/fail</b></li>
       </ul>
@@ -182,14 +212,15 @@
 
       <details class="drawer">
         <summary><Icon name="down" size={10} /> Edit grade table</summary>
-        <p class="hint">Match your school's table. Pass/fail grades (S, U) count credits but never GPA.</p>
+        <p class="hint">Match your school's table. Min % is the lowest module score for that grade, used by assessment breakdowns. Pass/fail grades (S, U) count credits but never GPA.</p>
         <table class="grid grades">
-          <thead><tr><th scope="col">Grade</th><th scope="col">Points</th><th><span class="sr">Remove</span></th></tr></thead>
+          <thead><tr><th scope="col">Grade</th><th scope="col">Points</th><th scope="col">Min %</th><th><span class="sr">Remove</span></th></tr></thead>
           <tbody>
             {#each s.grades as g, i}
               <tr>
                 <td><input value={g.label} onchange={(e) => renameGrade(g, e.currentTarget.value)} aria-label={`Grade ${i + 1} label`} /></td>
                 <td><input type="number" class="num" min="0" max={max} step="any" inputmode="decimal" bind:value={g.points} aria-label={`Grade ${i + 1} points`} /></td>
+                <td><input type="number" class="num" min="0" max="100" step="any" inputmode="decimal" bind:value={g.min} placeholder="--" aria-label={`Grade ${i + 1} minimum percent`} /></td>
                 <td>
                   <button class="btn ghost icon-btn" onclick={() => s.grades.splice(i, 1)} aria-label={`Remove grade ${g.label || i + 1}`}>
                     <Icon name="x" size={12} />
@@ -203,7 +234,7 @@
           <ul class="err" role="alert">{#each gradeIssues as msg}<li>{msg}</li>{/each}</ul>
         {/if}
         <div class="actions">
-          <button class="btn" onclick={() => s.grades.push({ label: '', points: 0 })}><Icon name="plus" size={12} /> Add grade</button>
+          <button class="btn" onclick={() => s.grades.push({ label: '', points: 0, min: null })}><Icon name="plus" size={12} /> Add grade</button>
           <button class="btn ghost" onclick={() => (s.grades = preset(max > 0 ? max : 4))}>Reset to {max > 0 ? short(max) : '4'} preset</button>
         </div>
       </details>
@@ -227,7 +258,7 @@
 
     {#each s.semesters as sem, si (sem.id)}
       {@const t = perSem[si]}
-      {@const missing = sem.modules.filter((m) => m.grade && !(Number(m.credits) > 0)).length}
+      {@const missing = sem.modules.filter((m) => gradeOf(m, s.grades) && !(Number(m.credits) > 0)).length}
       <section class="frame sem" aria-label={sem.name || `Semester ${si + 1}`}>
         <div class="sem-head">
           <input id={`sem-${sem.id}`} class="sem-name" bind:value={sem.name} aria-label="Semester name" />
@@ -244,21 +275,26 @@
                 <th scope="col">Module</th>
                 <th scope="col">Credits</th>
                 <th scope="col">Grade</th>
+                <th><span class="sr">Assessment breakdown</span></th>
                 <th><span class="sr">Remove</span></th>
               </tr>
             </thead>
             <tbody>
               {#each sem.modules as m, mi (m.id)}
+                {@const label = m.name || `Module ${mi + 1}`}
+                {@const auto = autoGrade(m, s.grades)}
+                {@const p = modulePct(m)}
                 <tr class="row" onkeydown={(e) => onRowKey(e, sem, mi)}>
                   <td>
                     <input id={`name-${m.id}`} bind:value={m.name} placeholder="Module name" aria-label={`Module ${mi + 1} name`} />
                   </td>
                   <td>
-                    <input type="number" class="num" min="0" step="any" inputmode="decimal" bind:value={m.credits} placeholder="Credits" aria-invalid={!!m.grade && !(Number(m.credits) > 0)} aria-label={`${m.name || `Module ${mi + 1}`} credits`} />
+                    <input type="number" class="num" min="0" step="any" inputmode="decimal" bind:value={m.credits} placeholder="Credits" aria-invalid={!!gradeOf(m, s.grades) && !(Number(m.credits) > 0)} aria-label={`${label} credits`} />
                   </td>
                   <td>
-                    <span class="select">
-                      <select bind:value={m.grade} aria-label={`${m.name || `Module ${mi + 1}`} grade`}>
+                    <span class="select" class:auto={auto !== undefined} title={auto !== undefined ? 'Set from the assessment breakdown' : undefined}>
+                      <select value={auto ?? m.grade} onchange={(e) => pickGrade(m, e.currentTarget.value)}
+                        aria-label={`${label} grade${auto !== undefined ? ', set from breakdown' : ''}`}>
                         <option value="">--</option>
                         {#each s.grades as g}<option value={g.label}>{g.label}</option>{/each}
                         <optgroup label="Pass/fail">
@@ -270,11 +306,22 @@
                     </span>
                   </td>
                   <td>
-                    <button class="btn ghost icon-btn" onclick={() => removeModule(sem, mi)} aria-label={`Remove ${m.name || `module ${mi + 1}`}`}>
+                    <button class="btn ghost bd-btn" class:on={open[m.id]} onclick={() => toggleBreakdown(m)}
+                      aria-expanded={!!open[m.id]} aria-controls={`bd-${m.id}`} aria-label={`${label} assessment breakdown${p !== null ? `, ${p}%` : ''}`}>
+                      {#if p !== null}{p}%{:else}<Icon name="bars" size={14} />{/if}
+                    </button>
+                  </td>
+                  <td>
+                    <button class="btn ghost icon-btn" onclick={() => removeModule(sem, mi)} aria-label={`Remove ${label}`}>
                       <Icon name="x" size={12} />
                     </button>
                   </td>
                 </tr>
+                {#if open[m.id]}
+                  <tr class="bd-row" id={`bd-${m.id}`}>
+                    <td colspan="5"><Breakdown bind:m={sem.modules[mi]} grades={s.grades} name={label} /></td>
+                  </tr>
+                {/if}
               {/each}
             </tbody>
           </table>
@@ -291,7 +338,7 @@
     {/each}
 
     <button class="btn add-sem" onclick={addSemester}><Icon name="plus" size={12} /> Add semester</button>
-    <p class="hint tip">Press Enter in a row to jump to the next module. Leave the grade as -- for modules you're taking now; the planner uses them.</p>
+    <p class="hint tip">Press Enter in a row to jump to the next module. Leave the grade as -- for modules you're taking now; the planner uses them. The bars button opens a module's assessments (quiz, CA, exam).</p>
   </div>
 
   <aside class="side">
