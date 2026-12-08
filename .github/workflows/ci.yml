@@ -25,7 +25,7 @@ jobs:
 
       # Each language runs only when its manifest is at the repo root.
       - if: hashFiles('pyproject.toml') != ''
-        uses: astral-sh/setup-uv@v10.4.0 # no major tags; Dependabot bumps it
+        uses: astral-sh/setup-uv@v10.4.2 # no major tags; Dependabot bumps it
       - if: hashFiles('pyproject.toml') != ''
         run: uv run --with pytest pytest
 
